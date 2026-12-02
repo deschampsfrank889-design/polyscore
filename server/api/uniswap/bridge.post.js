@@ -15,7 +15,7 @@
 //    (the one that was deposited), then sign an EIP-712 approval and submit vault.withdraw() ourselves.
 //    The signature never leaves this server, and the vault only pays the recipient inside it.
 //  - Credit is spent atomically in Redis, keyed by the lock tx, so a lock can be paid out once.
-import { defineEventHandler, readBody, handleCors, setResponseStatus } from 'h3'
+import { defineEventHandler, readBody, setResponseStatus } from 'h3'
 import { createClient } from 'redis'
 import {
   JsonRpcProvider, Wallet, Contract, parseEther, parseUnits, isAddress, isHexString,
@@ -567,13 +567,6 @@ export default defineEventHandler(async (event) => {
     setResponseStatus(event, e.status || 500)
     return { error: e.message }
   }
-
-  if (handleCors(event, {
-    origin: c.allowedOrigins,
-    methods: ['POST', 'OPTIONS'],
-    allowHeaders: ['Content-Type'],
-    preflight: { statusCode: 204 },
-  })) return null
 
   if (event.method !== 'POST') {
     setResponseStatus(event, 405)
