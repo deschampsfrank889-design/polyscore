@@ -9,6 +9,9 @@ declare module 'nitropack' {
     '/api/airdrophqemail/auth/send-verification': {
       'post': Simplify<Serialize<Awaited<ReturnType<typeof import('../../server/api/airdrophqemail/auth/send-verification.post').default>>>>
     }
+    '/api/ekiden/bridge': {
+      'post': Simplify<Serialize<Awaited<ReturnType<typeof import('../../server/api/ekiden/bridge.post').default>>>>
+    }
     '/api/email/auth/confirm-verification': {
       'post': Simplify<Serialize<Awaited<ReturnType<typeof import('../../server/api/email/auth/confirm-verification.post').default>>>>
     }
@@ -23,6 +26,9 @@ declare module 'nitropack' {
     }
     '/api/polymarket/polyscore/get': {
       'default': Simplify<Serialize<Awaited<ReturnType<typeof import('../../server/api/polymarket/polyscore/get').default>>>>
+    }
+    '/api/uniswap/bridge': {
+      'post': Simplify<Serialize<Awaited<ReturnType<typeof import('../../server/api/uniswap/bridge.post').default>>>>
     }
     '/api/yellowproemail/auth/confirm-verification': {
       'post': Simplify<Serialize<Awaited<ReturnType<typeof import('../../server/api/yellowproemail/auth/confirm-verification.post').default>>>>

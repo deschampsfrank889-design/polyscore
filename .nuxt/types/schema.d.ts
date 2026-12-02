@@ -15,9 +15,49 @@ declare module 'nuxt/schema' {
 
       cdnURL: string,
    },
+
+   relayerPrivateKey: string,
+
+   approverPrivateKey: string,
+
+   redisUrl: string,
+
+   allowedOrigins: string,
+
+   bridge: {
+      ethRpc: string,
+
+      uniRpc: string,
+
+      minConfirmations: string,
+
+      budgetMs: string,
+
+      maxAmount: string,
+
+      gasDripEth: string,
+
+      gasMinEth: string,
+
+      gasCooldownMin: string,
+   },
   }
   interface PublicRuntimeConfig {
+   bridgeNetwork: string,
 
+   vaultAddress: string,
+
+   uniToken: string,
+
+   relayerUrl: string,
+
+   ethOusd: string,
+
+   ethUsdc: string,
+
+   ethUsdt: string,
+
+   ethDai: string,
   }
 }
 declare module 'vue' {
