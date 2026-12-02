@@ -1,12 +1,19 @@
 export default defineEventHandler((event) => {
+  if (!getRequestURL(event).pathname.startsWith('/api/')) return
 
-  setHeader(event, "Access-Control-Allow-Origin", "*");
-  setHeader(event, "Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-  setHeader(event, "Access-Control-Allow-Headers", "Content-Type, Authorization");
-  setHeader(event, "Access-Control-Allow-Credentials", "true");
+  const origins = String(useRuntimeConfig(event).allowedOrigins || '')
+    .split(',').map((s) => s.trim()).filter(Boolean)
+  const origin = getRequestHeader(event, 'origin')
 
-  if (event.node.req.method === "OPTIONS") {
-    event.node.res.statusCode = 200;
-    event.node.res.end();
+  removeResponseHeader(event, 'Access-Control-Allow-Origin')
+  if (origin && origins.includes(origin)) {
+    setResponseHeaders(event, {
+      'Access-Control-Allow-Origin': origin,
+      'Access-Control-Allow-Methods': 'POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type',
+      'Vary': 'Origin',
+    })
   }
-});
+
+  if (event.method === 'OPTIONS') return sendNoContent(event, 204)
+})
