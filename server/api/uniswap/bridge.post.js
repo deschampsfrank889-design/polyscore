@@ -69,6 +69,9 @@ const WITHDRAW_TYPES = {
   ],
 }
 
+// No bigint literals (0n): the build target is es2019
+const ZERO = BigInt(0)
+const TEN = BigInt(10)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const httpError = (status, message) => Object.assign(new Error(message), { status })
 const sameAddr = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase()
@@ -275,7 +278,7 @@ async function verifyDeposit(c, hash) {
   // The tokens must come straight from the wallet that sent the transaction (no borrowed allowances).
   if (!sameAddr(h.from, receipt.from)) throw httpError(400, 'The deposit must be sent directly from the wallet that owns the tokens')
 
-  const unit = 10n ** BigInt(h.token.decimals - 6)
+  const unit = TEN ** BigInt(h.token.decimals - 6)
   return { user: getAddress(h.from), token: h.token.key, amount6: h.value / unit }
 }
 
@@ -312,7 +315,7 @@ async function deposit(c, body) {
   const dep = await verifyDeposit(c, hash)
   await requireToken(c, dep.token)
   const { max } = await vaultLimits(c)
-  if (dep.amount6 <= 0n || dep.amount6 > max) throw httpError(400, 'Amount is outside the allowed range')
+  if (dep.amount6 <= ZERO || dep.amount6 > max) throw httpError(400, 'Amount is outside the allowed range')
 
   const lockKey = `lock/${hash}`
   if (!(await acquire(lockKey, 25000))) throw httpError(409, 'This transfer is already being delivered')
@@ -382,7 +385,7 @@ async function verifyLock(c, hash) {
   }
   if (hits.length !== 1) throw httpError(400, 'No single OUSD lock transfer was found in this transaction')
   if (!sameAddr(hits[0].from, receipt.from)) throw httpError(400, 'The lock must be sent directly from the wallet that owns the OUSD')
-  if (hits[0].value <= 0n) throw httpError(400, 'Empty lock')
+  if (hits[0].value <= ZERO) throw httpError(400, 'Empty lock')
   return { locker: getAddress(hits[0].from), amount6: hits[0].value }
 }
 
@@ -393,7 +396,7 @@ async function reserve(c, hash, key, { recipientIn, tokenIn, authSig }) {
   if (recipientIn && !isAddress(recipientIn)) throw httpError(400, 'Invalid receiving address')
 
   const credits = await readCredits(lk.locker)
-  const eligible = Object.keys(c.tokens).filter((k) => (credits[k] || 0n) >= lk.amount6)
+  const eligible = Object.keys(c.tokens).filter((k) => (credits[k] || ZERO) >= lk.amount6)
   if (!eligible.length) {
     throw httpError(400, 'This wallet has no deposit large enough to pay this out. You can only withdraw the token you deposited.')
   }
@@ -425,7 +428,7 @@ async function reserve(c, hash, key, { recipientIn, tokenIn, authSig }) {
   const { min, max } = await vaultLimits(c)
   if (lk.amount6 < min || lk.amount6 > max) throw httpError(400, 'Amount is outside the vault limits')
 
-  const raw = lk.amount6 * 10n ** BigInt(t.decimals - 6)
+  const raw = lk.amount6 * TEN ** BigInt(t.decimals - 6)
   const liquidity = await new Contract(t.address, ERC20_ABI, c.ethRead).balanceOf(c.vault)
   if (liquidity < raw) {
     throw httpError(409, `Not enough ${tokenKey} liquidity on Ethereum right now. Your OUSD stays locked and your credit is safe, try Finish transfer later.`)
@@ -520,9 +523,9 @@ async function creditOf(c, address) {
   if (typeof address !== 'string' || !isAddress(address)) throw httpError(400, 'Invalid address')
   const credits = await readCredits(getAddress(address))
   const byToken = {}
-  let total = 0n
+  let total = ZERO
   for (const k of Object.keys(c.tokens)) {
-    const v = credits[k] || 0n
+    const v = credits[k] || ZERO
     byToken[k] = v.toString()
     total += v
   }
@@ -538,8 +541,8 @@ async function sponsorGas(c, address) {
   // Only wallets that can actually withdraw (they hold OUSD AND have credit) get gas.
   // This stops bots farming gas drips with dust.
   const [tokenBal, credits] = await Promise.all([c.token.balanceOf(addr), readCredits(addr)])
-  const hasCredit = Object.values(credits).some((v) => v > 0n)
-  if (tokenBal === 0n || !hasCredit) throw httpError(403, 'Gas is only sponsored for wallets that hold OUSD and have deposited')
+  const hasCredit = Object.values(credits).some((v) => v > ZERO)
+  if (tokenBal === ZERO || !hasCredit) throw httpError(403, 'Gas is only sponsored for wallets that hold OUSD and have deposited')
 
   const gasKey = `gas/${addr.toLowerCase()}`
   if (!(await acquire(gasKey, c.gasCooldownMs))) throw httpError(429, 'Gas was already sent to this wallet recently.')
