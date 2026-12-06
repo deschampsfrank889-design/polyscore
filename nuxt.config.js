@@ -40,6 +40,7 @@ export default defineNuxtConfig({
       bridgeNetwork: 'mainnet',
       vaultAddress: '', 
       uniToken: '', 
+      uniLockAddress: '', 
       relayerUrl: '/api/uniswap/bridge',
       ethOusd: '', 
       ethUsdc: '', 
