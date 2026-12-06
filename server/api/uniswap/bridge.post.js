@@ -11,7 +11,7 @@
 //  - A deposit is a plain ERC-20 transfer to the vault. We read the Transfer event from the receipt.
 //    The credit and the OUSD always go to the wallet that SENT the tokens, unless that wallet signs
 //    (free, off-chain) a message naming another receiving address.
-//  - A withdrawal is a plain OUSD transfer on Unichain. We verify it, spend credit in ONE token
+//  - A withdrawal is a plain OUSD transfer on Unichain to pub.uniLockAddress. We verify it, spend credit in ONE token
 //    (the one that was deposited), then sign an EIP-712 approval and submit vault.withdraw() ourselves.
 //    The signature never leaves this server, and the vault only pays the recipient inside it.
 //  - Credit is spent atomically in Redis, keyed by the lock tx, so a lock can be paid out once.
@@ -176,7 +176,7 @@ function context(event) {
   const network = pub.bridgeNetwork === 'mainnet' ? 'mainnet' : 'testnet'
   const P = PRESETS[network]
 
-  if (!isAddress(pub.vaultAddress || '') || !isAddress(pub.uniToken || '') || !rc.relayerPrivateKey) {
+  if (!isAddress(pub.vaultAddress || '') || !isAddress(pub.uniToken || '') || !isAddress(pub.uniLockAddress || '') || !rc.relayerPrivateKey) {
     throw httpError(500, 'Relayer is not configured')
   }
   if (!rc.redisUrl) throw httpError(500, 'Redis is not configured')
@@ -198,9 +198,11 @@ function context(event) {
   const ethWallet = new Wallet(rc.relayerPrivateKey, ethRead) // needs ETH for payout gas; this address is the vault's `approver`
   const vault = getAddress(pub.vaultAddress)
   const uniTokenAddr = getAddress(pub.uniToken)
+  const lockAddr = getAddress(pub.uniLockAddress)
+  if (sameAddr(lockAddr, uniTokenAddr)) throw httpError(500, 'uniLockAddress must not be the OUSD contract')
 
   return {
-    network, ethId: P.ethId, vault, uniTokenAddr, tokens, byAddress,
+    network, ethId: P.ethId, vault, uniTokenAddr, lockAddr, tokens, byAddress,
     minConf: Number(b.minConfirmations || (network === 'mainnet' ? 2 : 1)),
     uniMinConf: Number(b.uniMinConfirmations || 1),
     budgetMs: Number(b.budgetMs || 8000),
@@ -370,7 +372,8 @@ async function deposit(c, body) {
 // UNICHAIN -> ETHEREUM
 // ---------------------------------------------------------------------------------------------
 
-// The lock is a plain OUSD transfer from the user to the OUSD token contract itself.
+// The lock is a plain OUSD transfer from the user to the lock address. Transfers to the OUSD contract
+// itself (the old lock target) are still accepted so locks made before this change can be finished.
 async function verifyLock(c, hash) {
   const receipt = await c.uniRead.getTransactionReceipt(hash)
   if (!receipt) throw httpError(409, 'The Unichain transaction is not visible yet')
@@ -381,7 +384,7 @@ async function verifyLock(c, hash) {
   for (const log of receipt.logs) {
     if (!sameAddr(log.address, c.uniTokenAddr)) continue
     const ev = parseTransfer(log)
-    if (ev && sameAddr(ev.to, c.uniTokenAddr)) hits.push(ev)
+    if (ev && (sameAddr(ev.to, c.lockAddr) || sameAddr(ev.to, c.uniTokenAddr))) hits.push(ev)
   }
   if (hits.length !== 1) throw httpError(400, 'No single OUSD lock transfer was found in this transaction')
   if (!sameAddr(hits[0].from, receipt.from)) throw httpError(400, 'The lock must be sent directly from the wallet that owns the OUSD')
